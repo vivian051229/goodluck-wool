@@ -178,6 +178,23 @@ body.intro .backdrop:after{background:radial-gradient(ellipse at 50% 39%,transpa
 @media (prefers-reduced-motion:reduce){#play,#maker[data-step=done] .paper{animation:none}}
 #sound{color:#ffedbd;background:#72040799;border-color:#ffdb9677}
 #sound.playing:after{content:'';position:absolute;inset:-2px;border-radius:50%;border:2px solid transparent;border-top-color:#ffda88;animation:spin 3s linear infinite;pointer-events:none}
+#maker[data-step=done]{--cardWidth:min(89vw,calc((var(--remain) - 186px - var(--safe)) / 1.5),460px)}
+#maker[data-step=done] .preview{padding:4px 0 12px}
+#maker[data-step=done] .paper{width:min(var(--cardWidth),66.5cqh)}
+#maker[data-step=done] .controls{background:none;box-shadow:none;padding:0 0 calc(9px + var(--safe));width:min(89vw,460px)}
+#maker[data-step=done] .controls:before{display:none}
+#maker[data-step=done] #method,#again{color:#ffe8be}
+#maker[data-step=done] #method{margin:0;font-size:13px;letter-spacing:.05em}
+.actions{margin-top:12px}
+#save{background:#8508099c;color:#fff2cf;box-shadow:inset 0 0 0 1px #ffd795}
+#share{background:linear-gradient(#fff2ca,#ffca74);color:#94190d;box-shadow:inset 0 0 0 2px #ffeab4,0 3px #ae591e}
+#again{margin-top:9px;font-size:14px}
+@media(max-height:600px){#maker[data-step=done]{--cardWidth:min(85vw,calc((var(--remain) - 151px - var(--safe))/1.5))}}
+#maker[data-step=done]{display:flex;justify-content:center;align-items:center;padding-bottom:0;--cardWidth:min(89vw,calc((var(--remain) - 169px - var(--safe))/1.5),460px)}
+#maker[data-step=done] .preview{container-type:normal;flex:none;padding:0 0 15px}
+#maker[data-step=done] .paper{width:var(--cardWidth)}
+#maker[data-step=done] .controls{width:max(min(87vw,304px),var(--cardWidth))}
+@media(max-height:640px){#maker[data-step=done]{--cardWidth:min(85vw,calc((var(--remain) - 150px - var(--safe))/1.5))}}
 </style>
 <!-- Copyright 2018 The Ma Shan Zheng Project Authors (https://github.com/googlefonts/mashanzheng)
 
@@ -908,12 +925,20 @@ function buildHero(){
   star(p,512+side*288,968,14,'#ca8938');star(p,512+side*313,956,5,'#d49943')
   line(p,512+side*334,968,512+side*400,968,'#e0aa63',2)
  }
- for(const side of [-1,1]){line(p,512+side*21,1230,512+side*430,1230,'#c78647',1.8)}
- star(p,512,1230,10,'#ba752a')
+ // Red embroidered lower band with a foil edge and a single aligned signature block.
+ p.save()
+ p.beginPath();p.roundRect(34,1228,956,267,[0,0,14,14]);p.clip()
+ p.drawImage(el('frame'),190,184,640,275,34,1228,956,267)
+ const wash=p.createLinearGradient(34,0,990,0)
+ wash.addColorStop(0,'#66010055');wash.addColorStop(.52,'#d7260f85');wash.addColorStop(1,'#67080a44')
+ p.fillStyle=wash;p.fillRect(34,1228,956,267)
+ line(p,34,1231,990,1231,'#db9443',6);line(p,34,1237,990,1237,'#ffe09a',2)
+ p.setLineDash([5,7]);line(p,698,1266,698,1455,'#f9c578aa',2);p.setLineDash([])
+ star(p,698,1361,12,'#ffd489')
+ p.drawImage(el('title'),320,1284,348,116)
+ lettering(p,'长按识别 · 薅份好运',495,1440,32,'#ffdfaa',sans,'500',314)
+ p.restore()
  drawCode(p)
- // Paired brand and scan instruction in the footer, optically aligned to the QR.
- lettering(p,'薅点好运',346,1357,57,'#a61e12','Fu,'+song,'normal',277,'left')
- lettering(p,'长按识别，送出好运',348,1413,29,'#8f4c2c',sans,'500',279,'left')
 }
 const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter('zh',{granularity:'grapheme'}):null
 const graphemes=s=>segmenter?Array.from(segmenter.segment(s),v=>v.segment):Array.from(s)
@@ -934,23 +959,30 @@ function paint(){
  if(key!==painted){buildHero();painted=key}
  ctx.drawImage(hero,0,0)
  const recipient=who.value.trim()||'亲爱的你',name=sender.value.trim()
- lettering(ctx,'致  '+recipient,512,1081,43,'#903b22',song,'bold',835)
+ const label='致  '+recipient
+ ctx.font='bold 39px '+song
+ const span=Math.min(ctx.measureText(label).width+72,763)
+ ctx.fillStyle='#f1d5a4a1';ctx.lineWidth=1.5
+ ctx.beginPath();ctx.roundRect(512-span/2,1033,span,56,28);ctx.fill()
+ lettering(ctx,label,512,1075,39,'#8b351c',song,'bold',span-48)
  const rows=messageLines(wish.value.trim()||signs[sign].wishes[0])
- const size=Math.min(rows.length===1?53:48,Math.floor(835/Math.max(...rows.map(r=>graphemes(r).length))))
- rows.forEach((s,i)=>lettering(ctx,s,512,(rows.length===1?1176:1144)+i*59,size,'#572614',song,'bold',852))
- if(name){
-  const ns=graphemes(name),lines=ns.length>6?[ns.slice(0,5).join(''),ns.slice(5).join('')]:[name]
-  lines.forEach((v,i)=>lettering(ctx,v,788,(lines.length===1?1329:1309)+i*42,38,'#822914',song,'bold',279))
-  lettering(ctx,'敬  贺',788,lines.length===1?1381:1397,29,'#a25d34',song,'bold')
- }
+ const size=Math.min(rows.length===1?55:46,Math.floor(839/Math.max(...rows.map(r=>graphemes(r).length))))
+ rows.forEach((s,i)=>lettering(ctx,s,512,(rows.length===1?1176:1142)+i*57,size,'#512316',song,'bold',852))
+ const ns=graphemes(name||'丁未')
+ const lines=ns.length>5?[ns.slice(0,5).join(''),ns.slice(5).join('')]:[ns.join('')]
+ const withStamp=seal!==3&&!spot
+ const y=(withStamp?1312:1360)+(lines.length>1?10:0)
+ lines.forEach((v,i)=>lettering(ctx,v,843,y+(i-lines.length+1)*39,lines.length===1?44:36,'#ffebc1',song,'bold',230))
+ lettering(ctx,name?'敬  贺':'新  春',843,y+43,30,'#ffda9b',song,'bold')
+ for(const k of [-1,1])line(ctx,843+52*k,y+32,843+83*k,y+32,'#ffc376',1.8)
 }
 who.oninput=sender.oninput=wish.oninput=()=>{cancelAnimationFrame(paintFrame);paintFrame=requestAnimationFrame(paint)}
 el('swap').onclick=()=>{wish.value=signs[sign].wishes[++wishIndex%3];paint();tone(515,755,.07);animate($('#swap svg'),[{transform:'rotate(0)'},{transform:'rotate(360deg)'}])}
-function defaultSpot(){return sender.value.trim()?[892,1427]:[830,1362]}
+function defaultSpot(){return [843,1420]}
 function preview(){
  markSelection('seals',seal)
- sc.drawImage(base,0,0)
- const [x,y]=spot||defaultSpot();drawStamp(sc,x,y,seal,-.126,sender.value.trim()&&!spot ? 0.75 : 1)
+ paint();sc.drawImage(base,0,0)
+ const [x,y]=spot||defaultSpot();drawStamp(sc,x,y,seal,-.126,!spot ? .78 : 1)
 }
 function imprint(){
  const [x,y]=spot||defaultSpot(),r=stampCard.getBoundingClientRect()
