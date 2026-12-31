@@ -939,20 +939,24 @@ function costumeChange(scarf=false){
  if(scarf){const r=base.getBoundingClientRect();burst(r.left+r.width*.52,r.top+r.height*.4,9,r.width*.32)}
  else{animate(base,[{opacity:.8,transform:'scale(1.025)'},{opacity:1,transform:'scale(1)'}]);shine()}
 }
-function shape(r,type,x,y,w,h,k=0){
- r.beginPath()
- if(type===1)r.ellipse(x+w/2,y+h/2,w/2,h/2,0,0,Math.PI*2)
- else r.roundRect(x,y,w,h,k)
-}
-function drawStamp(p,x,y,type,rotation=-.115,size=1){
+function drawStamp(p,x,y,type,rotation=0,size=1){
  if(type===3)return
  p.save();p.translate(x,y);p.rotate(rotation);p.scale(size,size)
- const dark='#b01e13',light='#ffedc6',r=type===0?18:10
- p.fillStyle=type===2?light:dark;shape(p,type,-60,-60,120,120,r);p.fill();p.strokeStyle=type===2?dark:'#f9d89e';p.lineWidth=3;p.stroke()
- p.strokeStyle=type===2?dark:light;shape(p,type,-53,-53,106,106,r*.7);p.lineWidth=3;p.stroke()
- p.textAlign='center';p.textBaseline='alphabetic';p.font='64px Fu,'+song;p.fillStyle=p.strokeStyle
- p.save();p.scale(.78,1.18);p.fillText(seals[type],0,20,117);p.restore()
- for(const dy of [-38,37]){star(p,0,dy,6,p.fillStyle);for(let i of [-1,1])line(p,i*10,dy,i*23,dy,p.fillStyle,1.5)}
+ p.strokeStyle=p.fillStyle='#a71910';p.lineCap=p.lineJoin='round'
+ const ink=(d,w)=>{p.lineWidth=w;p.stroke(new Path2D(d))}
+ p.beginPath();p.arc(0,0,61,0,Math.PI*2);p.lineWidth=5;p.stroke()
+ for(const side of [-1,1]){
+  p.save();p.scale(side,1)
+  ink('M34 -42 Q54 -27 53 -6 H60 M60 6 H53 Q53 30 32 43 M54 -19 L59 -21 M54 19 L59 21 M54 0 H50 V-10 H59 M50 0 V10 H58',2.6)
+  ink('M20 -49 C37 -50 46 -30 33 -34 Q26 -36 20 -44 M20 -46 C27 -19 0 -24 0 -24',3.3)
+  ink('M5 -35 Q9 -41 13 -35 M0 -32 Q2 -29 4 -32',2.1)
+  p.restore()
+ }
+ ink('M-20 -46 C-24 -54 -12 -58 -9 -54 Q0 -63 9 -54 C17 -58 26 -49 19 -45 Q13 -40 8 -45 Q0 -38 -8 -45 Q-15 -40 -20 -46Z',3.6)
+ p.fill(new Path2D('M-3 -35 Q0 -37 3 -35 L0 -31Z'))
+ ink('M-26 51 C-47 37 -22 27 -16 37 C-11 22 11 21 15 35 C30 28 39 45 25 48 C11 52 11 40 18 40 M-12 43 C-7 56 11 46 5 38 C1 33 -6 37 -4 41 M-36 51 Q-22 45 -10 53 Q5 62 23 49',4)
+ p.textAlign='center';p.textBaseline='middle';p.font='48px Fu,'+song
+ p.lineWidth=1.6;p.strokeText(seals[type],0,2,92);p.fillText(seals[type],0,2,92)
  p.restore()
 }
 function lettering(p,text,x,y,sz,ink,family=song,weight='bold',max=920,align='center'){
@@ -1038,23 +1042,23 @@ function paint(){
  if(name){
   const ns=graphemes(name),k=Math.ceil(ns.length/2)
   const lines=ns.length>5?[ns.slice(0,k).join(''),ns.slice(k).join('')]:[name]
-  lines.forEach((v,i)=>lettering(ctx,v,783,1399+(i-(lines.length-1)/2)*51,55,'#722616',greetingFont,'600',210,'right'))
+  lines.forEach((v,i)=>lettering(ctx,v,751,1399+(i-(lines.length-1)/2)*51,55,'#722616',greetingFont,'600',210,'right'))
  }
 
 }
 who.oninput=sender.oninput=wish.oninput=()=>{cancelAnimationFrame(paintFrame);paintFrame=requestAnimationFrame(paint)}
 el('swap').onclick=()=>{wish.value=signs[sign].wishes[++wishIndex%3];paint();playCue(1,.75);animate($('#swap svg'),[{transform:'rotate(0)'},{transform:'rotate(360deg)'}])}
-function defaultSpot(){return [882,1381]}
+function defaultSpot(){return [865,1381]}
 let lastStamp=null,dragFrame=0
 function preview(moving=false){
  if(moving&&lastStamp){
-  const [u,v]=lastStamp,X=Math.floor(u)-86,Y=Math.floor(v)-86
-  sc.drawImage(base,X,Y,172,172,X,Y,172,172)
+  const [u,v]=lastStamp,X=Math.floor(u)-100,Y=Math.floor(v)-100
+  sc.drawImage(base,X,Y,200,200,X,Y,200,200)
  }else{
   markSelection('seals',seal);paint();sc.drawImage(base,0,0)
  }
  lastStamp=spot
- const [x,y]=spot||defaultSpot();drawStamp(sc,x,y,seal,-.126,!spot ? 1.04 : 1)
+ const [x,y]=spot||defaultSpot();drawStamp(sc,x,y,seal,0,1.42)
 }
 function imprint(){
  const [x,y]=spot||defaultSpot(),r=stampCard.getBoundingClientRect()
@@ -1063,7 +1067,7 @@ function imprint(){
 }
 function setStamp(x,y){
  if(seal===3){seal=0;lastStamp=null}
- x=clamp(x,117,907);y=clamp(y,117,1421)
+ x=clamp(x,140,884);y=clamp(y,140,1396)
  if(x<396&&y>1167){if(x-396>1167-y)x=396;else y=1167}
  const moving=!!spot&&seal!==3;spot=[x,y];preview(moving)
 }
