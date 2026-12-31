@@ -1000,19 +1000,24 @@ function buildHero(){
   star(p,512+side*288,968,14,'#ca8938');star(p,512+side*313,956,5,'#d49943')
   line(p,512+side*334,968,512+side*400,968,'#e0aa63',2)
  }
- // Red embroidered lower band with a foil edge and a single aligned signature block.
+ // A gilt thread with a plum blossom pressed into the letter paper.
  p.save()
- p.beginPath();p.roundRect(34,1228,956,267,[0,0,14,14]);p.clip()
- p.drawImage(el('frame'),190,184,640,275,34,1228,956,267)
- const wash=p.createLinearGradient(34,0,990,0)
- wash.addColorStop(0,'#66010055');wash.addColorStop(.52,'#d7260f85');wash.addColorStop(1,'#67080a44')
- p.fillStyle=wash;p.fillRect(34,1228,956,267)
- line(p,34,1231,990,1231,'#db9443',6);line(p,34,1237,990,1237,'#ffe09a',2)
- p.setLineDash([5,7]);line(p,651,1266,651,1455,'#f9c578aa',2);p.setLineDash([])
- star(p,651,1361,12,'#ffd489')
- p.drawImage(el('title'),298,1280,336,112)
- lettering(p,'长按识别 · 薅份好运',466,1436,33,'#ffdfaa',sans,'500',314)
+ const thread=p.createLinearGradient(80,0,944,0)
+ thread.addColorStop(0,'#bd772000');thread.addColorStop(.45,'#c48936');thread.addColorStop(.55,'#c48936');thread.addColorStop(1,'#bd772000')
+ for(const side of [-1,1]){
+  line(p,512+side*50,1237,512+side*433,1237,thread,2)
+  star(p,512+side*35,1237,8,'#ce9548')
+ }
+ p.translate(512,1237)
+ for(let j=0;j<5;j++){
+  p.rotate(Math.PI*.4);p.fillStyle='#b6351a'
+  p.beginPath();p.ellipse(0,-11,8,10,0,0,Math.PI*2);p.fill()
+  line(p,0,-4,0,-13,'#ffd98d',1.6)
+ }
+ p.fillStyle='#f9b740';p.beginPath();p.arc(0,0,5,0,Math.PI*2);p.fill()
  p.restore()
+ lettering(p,'薅点好运',315,1360,62,'#a32012','Fu,'+song,'normal',246,'left')
+ lettering(p,'长按识别，送份祝福',318,1412,28,'#91572d',sans,'500',245,'left')
  drawCode(p)
 }
 const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter('zh',{granularity:'grapheme'}):null
@@ -1038,26 +1043,23 @@ function paint(){
  ctx.font='bold 39px '+song
  const span=Math.min(ctx.measureText(label).width+72,763)
  ctx.fillStyle='#f1d5a4a1';ctx.lineWidth=1.5
- ctx.beginPath();ctx.roundRect(512-span/2,1033,span,56,28);ctx.fill()
+ 
  lettering(ctx,label,512,1075,39,'#8b351c',song,'bold',span-48)
  const rows=messageLines(wish.value.trim()||signs[sign].wishes[0])
  const size=Math.min(rows.length===1?55:46,Math.floor(839/Math.max(...rows.map(r=>graphemes(r).length))))
  rows.forEach((s,i)=>lettering(ctx,s,512,(rows.length===1?1176:1142)+i*57,size,'#512316',song,'bold',852))
- const ns=graphemes(name||'丁未')
- const lines=ns.length>5?[ns.slice(0,5).join(''),ns.slice(5).join('')]:[ns.join('')]
+ const ns=graphemes(name||'新春')
+ const split=Math.ceil(ns.length/2)
+ const lines=ns.length>5?[ns.slice(0,split).join(''),ns.slice(split).join('')]:[ns.join('')]
  const withStamp=seal!==3&&!spot
- const center=819, long=lines.length>1
- const y=withStamp?(long?1342:1325):(long?1380:1364)
- lines.forEach((v,i)=>lettering(ctx,v,center,y+(i-lines.length+1)*46,long?43:57,'#fff0cc',song,'bold',286))
- const row=withStamp?1419:y+65
- for(const side of [-1,1]){
-  const x=center+side*(withStamp?106:42)
-  lettering(ctx,(name?'敬贺':'新春')[side===-1?0:1],x,row+12,37,'#ffdeaa',song,'bold')
- }
+ const right=withStamp?787:911
+ const y=lines.length===1?1360:1370
+ lines.forEach((v,i)=>lettering(ctx,v,right,y+(i-lines.length+1)*45,lines.length===1?54:41,'#75251b',name?song:'Fu,'+song,'bold',204,'right'))
+ lettering(ctx,name?'敬  贺':'吉  祥',right,y+52,32,'#a06530',song,'bold',185,'right')
 }
 who.oninput=sender.oninput=wish.oninput=()=>{cancelAnimationFrame(paintFrame);paintFrame=requestAnimationFrame(paint)}
 el('swap').onclick=()=>{wish.value=signs[sign].wishes[++wishIndex%3];paint();playCue(1,.75);animate($('#swap svg'),[{transform:'rotate(0)'},{transform:'rotate(360deg)'}])}
-function defaultSpot(){return [819,1418]}
+function defaultSpot(){return [882,1365]}
 let lastStamp=null,dragFrame=0
 function preview(moving=false){
  if(moving&&lastStamp){
