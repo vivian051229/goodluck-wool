@@ -482,14 +482,46 @@ const steps=['play','reveal','edit','words','seal','done']
 let step='play',sign=0,suit=0,color=0,seal=0,spot=null,wishIndex=0
 let muted=false,ac,toastTimer
 function unlock(){if(muted)return;try{ac??=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume().catch(()=>{})}catch{}}
-function tone(a,b,d=.15,delay=0,volume=.06){
- if(!ac||muted)return
- const osc=ac.createOscillator(),amp=ac.createGain(),t=ac.currentTime+delay
- osc.connect(amp);amp.connect(ac.destination);osc.frequency.setValueAtTime(a,t)
- osc.frequency.exponentialRampToValueAtTime(b,t+d)
- amp.gain.setValueAtTime(.0001,t);amp.gain.exponentialRampToValueAtTime(volume,t+.009)
- amp.gain.exponentialRampToValueAtTime(.0001,t+d);osc.start(t);osc.stop(t+d+.02)
+const lastCue={},textures=[]
+let recentFx=-1000
+// Short damped resonances with a filtered friction layer, cached per gesture.
+function playCue(i,level=1){
+ if(muted)return
+ unlock();if(!ac)return
+ const now=performance.now()
+ if(now-(lastCue[i]??-1000)<[75,180,120,320,130][i])return
+ recentFx=lastCue[i]=now
+ if(!textures[i]){
+ const [duration,decay,noise,modes]=[
+ [.115, .022,.24,[[685,1],[1113,.52],[2048,.21]]],
+ [.21,.062,1,[]],
+ [.195,.037,.49,[[182,1],[361,.7],[718,.38],[1204,.16]]],
+ [.75,.155,.055,[[1120,1],[2245,.26],[3015,.12],[1116,.43]]],
+ [.14,.04,1,[]]
+ ][i]
+ const rate=ac.sampleRate,buffer=ac.createBuffer(1,Math.ceil(rate*duration),rate),a=buffer.getChannelData(0)
+ let low=0,high=0,peak=0
+ for(let n=0;n<a.length;n++){
+ const t=n/rate,raw=Math.random()*2-1
+ low+=(raw-low)*(i===1?.12:.35);high+=(low-high)*.055
+ const attack=i===1||i===4?.024:.002
+ let v=noise*(low-high)*Math.exp(-t/(modes.length?.009:decay))
+ for(const [f,w] of modes)v+=w*Math.sin(6.283185*f*t)*Math.exp(-t/decay)
+ a[n]=v*Math.min(1,t/attack,(duration-t)/.012)
+ peak=Math.max(peak,Math.abs(a[n]))
+ }
+ for(let n=0;n<a.length;n++)a[n]/=peak
+ textures[i]=buffer
+ }
+ const s=ac.createBufferSource(),gain=ac.createGain()
+ s.buffer=textures[i];s.playbackRate.value=.96+Math.random()*.08
+ gain.gain.value=[.115,.16,.18,.069,.109][i]*level
+ s.connect(gain);gain.connect(ac.destination);s.start()
 }
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button')
+ if(b&&b.id!=='sound'&&performance.now()-recentFx>80)playCue(0)
+})
 const bgm=el('bgm'),soundButton=el('sound')
 let manualPause=false
 bgm.volume=.42
@@ -700,25 +732,25 @@ function render(now){
 function begin(e){
  if(winning||down||auto||e.button!==0||!e.isPrimary)return
  unlock();down={x:e.clientX,y:e.clientY,id:e.pointerId};home.setPointerCapture(e.pointerId);level=0;pull=sway=0
- tone(380,560,.09)
+ playCue(1)
 }
 function drag(e){
  if(!down||down.id!==e.pointerId)return
  let distance=down.y-e.clientY,amt=distance/scale
  pull=clamp(amt,0,490);sway=clamp((e.clientX-down.x)/scale,-204,204)
  if(distance>5){home.classList.add('lifting');guide(pull>=116?'松手，接住好运！':'再往上拉一点')}
- let l=Math.floor(pull/74);if(l>level){level=l;tone(405+l*54,460+l*65,.08,0,.032)}
+ let l=Math.floor(pull/74);if(l>level){level=l;playCue(1,.55)}
 }
 function pluck(){
  if(winning||down||auto)return
- unlock();auto=performance.now();pull=294;sway=27;home.classList.add('lifting');tone(290,930,.3)
+ unlock();auto=performance.now();pull=294;sway=27;home.classList.add('lifting');playCue(1)
  setTimeout(()=>{auto=0;win()},320)
 }
 function win(){
  winning=true;released=performance.now();releaseGuide()
  const r=pad.getBoundingClientRect()
  burst(r.left+r.width*.5,r.top+r.height-760*scale,35,Math.min(220,r.width*.55))
- tone(350,970,.16);tone(1160,990,.31,.14,.043)
+ playCue(3);
  sign=Math.floor(Math.random()*3)
  const ticket=el('flyTag')
  ticket.textContent=['安','福','喜'][sign];ticket.hidden=reduced.matches
@@ -734,7 +766,7 @@ function end(e){
  released=performance.now();boop=released
  const r=pad.getBoundingClientRect()
  if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<11&&Math.abs(e.clientX-r.left-r.width/2)<256*scale&&e.clientY>r.bottom-scale*320)return pluck()
- guide('按住小羊，向上薅一把',1450);tone(650,295,.18)
+ guide('按住小羊，向上薅一把',1450);playCue(1,.65)
 }
 home.onpointerdown=begin;home.onpointermove=drag;home.onpointerup=end
 home.onpointercancel=()=>{down=null;pull=sway=0;releaseGuide();home.classList.remove('lifting')}
@@ -794,7 +826,7 @@ function uncover(){
  unlockedFoil()
  const b=scratch.getBoundingClientRect()
  burst(b.left+b.width/2,b.top+b.height/2,26,180)
- tone(450,880,.14);tone(1220,1180,.35,.1,.04)
+ playCue(3);
 }
 function unlockedFoil(){
  uncovered=true;finger=null;foil.style.opacity=0;foil.tabIndex=-1
@@ -816,7 +848,7 @@ function erase(e){
     if(X>=0&&X<16&&Y>=0&&Y<14&&Math.hypot(X*45+22-a,Y*43+21-b)<66)seen.add(Y*16+X)
    }
  }
- if(seen.size>foilStep+12){foilStep=seen.size;burst(e.clientX,e.clientY,4,36);tone(930,670,.045,0,.015)}
+ if(seen.size>foilStep+12){foilStep=seen.size;burst(e.clientX,e.clientY,4,36);playCue(4)}
  if(seen.size>=75)uncover()
 }
 foil.onpointerdown=e=>{if(uncovered||finger)return;unlock();scratch.classList.remove('shine');foil.setPointerCapture(e.pointerId);finger={id:e.pointerId};erase(e)}
@@ -860,7 +892,7 @@ function buildEditor(){
  p.lineTo(826,857);p.lineTo(880,818);p.lineTo(931,782);p.lineTo(1024,767);p.lineTo(1024,1536);p.lineTo(0,1536);p.closePath();p.clip();p.drawImage(el('frame'),0,0)
 }
 function costumeChange(scarf=false){
- paint();tone(495,scarf?660:835,.1)
+ paint();playCue(1)
  if(scarf){const r=base.getBoundingClientRect();burst(r.left+r.width*.52,r.top+r.height*.4,9,r.width*.32)}
  else{animate(base,[{opacity:.8,transform:'scale(1.025)'},{opacity:1,transform:'scale(1)'}]);shine()}
 }
@@ -884,7 +916,7 @@ function lettering(p,text,x,y,sz,ink,family=song,weight='bold',max=920,align='ce
  p.font=weight+' '+sz+'px '+family;p.textBaseline='alphabetic';p.textAlign=align;p.fillStyle=ink;p.fillText(text,x,y,max)
 }
 function drawCode(p){
- const step=6,n=QR.length,x=66,y=1243,w=(n+8)*step
+ const step=5,n=QR.length,x=86,y=1262,w=(n+8)*step
  p.save();p.fillStyle='#fffaf0';p.strokeStyle='#cc9959';p.lineWidth=2
  p.beginPath();p.roundRect(x+5,y+6,w-10,w-12,15);p.fill();p.stroke()
  p.fillStyle='#70190f'
@@ -933,10 +965,10 @@ function buildHero(){
  wash.addColorStop(0,'#66010055');wash.addColorStop(.52,'#d7260f85');wash.addColorStop(1,'#67080a44')
  p.fillStyle=wash;p.fillRect(34,1228,956,267)
  line(p,34,1231,990,1231,'#db9443',6);line(p,34,1237,990,1237,'#ffe09a',2)
- p.setLineDash([5,7]);line(p,698,1266,698,1455,'#f9c578aa',2);p.setLineDash([])
- star(p,698,1361,12,'#ffd489')
- p.drawImage(el('title'),320,1284,348,116)
- lettering(p,'长按识别 · 薅份好运',495,1440,32,'#ffdfaa',sans,'500',314)
+ p.setLineDash([5,7]);line(p,651,1266,651,1455,'#f9c578aa',2);p.setLineDash([])
+ star(p,651,1361,12,'#ffd489')
+ p.drawImage(el('title'),298,1280,336,112)
+ lettering(p,'长按识别 · 薅份好运',466,1436,33,'#ffdfaa',sans,'500',314)
  p.restore()
  drawCode(p)
 }
@@ -971,22 +1003,26 @@ function paint(){
  const ns=graphemes(name||'丁未')
  const lines=ns.length>5?[ns.slice(0,5).join(''),ns.slice(5).join('')]:[ns.join('')]
  const withStamp=seal!==3&&!spot
- const y=(withStamp?1312:1360)+(lines.length>1?10:0)
- lines.forEach((v,i)=>lettering(ctx,v,843,y+(i-lines.length+1)*39,lines.length===1?44:36,'#ffebc1',song,'bold',230))
- lettering(ctx,name?'敬  贺':'新  春',843,y+43,30,'#ffda9b',song,'bold')
- for(const k of [-1,1])line(ctx,843+52*k,y+32,843+83*k,y+32,'#ffc376',1.8)
+ const center=819, long=lines.length>1
+ const y=withStamp?(long?1342:1325):(long?1380:1364)
+ lines.forEach((v,i)=>lettering(ctx,v,center,y+(i-lines.length+1)*46,long?43:57,'#fff0cc',song,'bold',286))
+ const row=withStamp?1419:y+65
+ for(const side of [-1,1]){
+  const x=center+side*(withStamp?106:42)
+  lettering(ctx,(name?'敬贺':'新春')[side===-1?0:1],x,row+12,37,'#ffdeaa',song,'bold')
+ }
 }
 who.oninput=sender.oninput=wish.oninput=()=>{cancelAnimationFrame(paintFrame);paintFrame=requestAnimationFrame(paint)}
-el('swap').onclick=()=>{wish.value=signs[sign].wishes[++wishIndex%3];paint();tone(515,755,.07);animate($('#swap svg'),[{transform:'rotate(0)'},{transform:'rotate(360deg)'}])}
-function defaultSpot(){return [843,1420]}
+el('swap').onclick=()=>{wish.value=signs[sign].wishes[++wishIndex%3];paint();playCue(1,.75);animate($('#swap svg'),[{transform:'rotate(0)'},{transform:'rotate(360deg)'}])}
+function defaultSpot(){return [819,1418]}
 function preview(){
  markSelection('seals',seal)
  paint();sc.drawImage(base,0,0)
- const [x,y]=spot||defaultSpot();drawStamp(sc,x,y,seal,-.126,!spot ? .78 : 1)
+ const [x,y]=spot||defaultSpot();drawStamp(sc,x,y,seal,-.126,!spot ? 1.04 : 1)
 }
 function imprint(){
  const [x,y]=spot||defaultSpot(),r=stampCard.getBoundingClientRect()
- burst(r.left+r.width*x/1024,r.top+r.height*y/1536,13,62);tone(212,89,.15,0,.11)
+ burst(r.left+r.width*x/1024,r.top+r.height*y/1536,13,62);playCue(2)
  animate(stampCard,[{transform:'scale(.989)'},{transform:'scale(1.005)',offset:.45},{transform:'scale(1)'}],270)
 }
 function setStamp(x,y){
@@ -1024,7 +1060,7 @@ function finish(){
   file=new File([bytes],'2027-薅点好运-'+signs[sign].name+'.jpg',{type:'image/jpeg'})
  }catch{}
  el('method').textContent=wechat?'长按贺卡，保存图片或发送给朋友':'长按可保存图片，好友扫码也能薅好运'
- view('done');tone(620,1120,.16);tone(1260,1240,.27,.16)
+ view('done');playCue(3);
  requestAnimationFrame(()=>{const r=result.getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height*.56,32,Math.min(innerWidth*.61,245))})
 }
 function large(mode){
